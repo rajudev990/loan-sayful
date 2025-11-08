@@ -1,0 +1,181 @@
+@extends('admin.layouts.app')
+
+@section('title')
+ডিপিএস সঞ্চয় উত্তোলন
+@endsection
+
+
+@section('content')
+
+<section class="content pt-4">
+    <div class="container-fluid">
+        <div class="row">
+
+            <div class="col-md-12">
+
+                <div class="card card-cyan">
+                    <div class="card-header">
+                        <h3 class="card-title">ডিপিএস সঞ্চয় উত্তোলন</h3>
+                        @can('create dps-withdrawal')
+                        <a href="{{ route('admin.dps-withdrawal.index') }}" class="btn btn-success float-right"><i class="fa fa-angle-left"> পূর্বে ফিরে যান</i></a>
+                        @endcan
+
+                    </div>
+
+                    @if ($errors->any())
+                    <div class="alert alert-warning alert-dismissible fade show mt-2" role="alert">
+                        <ul class="mb-0">
+                            @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+
+                    @endif
+
+
+                    <!-- /.card-header -->
+                    <form id="quickForm" action="{{ route('admin.dps-withdrawal.store') }}" method="POST">
+                        @csrf
+                        @method('post')
+                        <input type="hidden" value="{{auth()->guard('admin')->user()->name}}" name="signature">
+                        <div class="card-body">
+
+                            <div class="row">
+                                <div class="form-group col-lg-4">
+                                    <label for="member_id">সদস্যের নাম <span class="text-danger">*</span></label>
+                                    <select name="member_id" id="member_id" class="select2 @error('member_id') is-invalid @enderror" data-placeholder="সদস্য নির্বাচন করুন" style="width: 100%;">
+                                        <option value="">সদস্য নির্বাচন করুন</option>
+                                        @foreach($members as $member)
+                                        <option value="{{ $member->id }}">{{ $member->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('member_id') <span class="text-danger">{{ $message }}</span> @enderror
+                                </div>
+                                <div class="form-group col-lg-4">
+                                    <label for="member_loan">সদস্যের লোন সংখ্যা <span class="text-danger">*</span></label>
+                                    <select name="member_loan" id="member_loan" class="select2 @error('member_loan') is-invalid @enderror" style="width: 100%;">
+                                        <option value="">প্রথমে সদস্য নির্বাচন করুন</option>
+                                    </select>
+                                    @error('member_loan') <span class="text-danger">{{ $message }}</span> @enderror
+                                </div>
+
+                                <div class="form-group col-lg-4">
+                                    <label for="loan">মোট ঋণের পরিমাণ <span class="text-danger">*</span></label>
+                                    <input type="text" name="loan" id="loan" class="form-control @error('loan') is-invalid @enderror" required>
+                                    @error('loan') <span class="text-danger">{{ $message }}</span> @enderror
+                                </div>
+
+                                <div class="form-group col-lg-4">
+                                    <label for="total_savings">মোট সঞ্চয় <span class="text-danger">*</span></label>
+                                    <input type="text" name="total_savings" id="total_savings" class="form-control @error('total_savings') is-invalid @enderror" required>
+                                    @error('total_savings') <span class="text-danger">{{ $message }}</span> @enderror
+                                </div>
+
+                                <div class="form-group col-lg-4">
+                                    <label for="widthrawal_amount">উত্তোলনকৃত পরিমাণ <span class="text-danger">*</span></label>
+                                    <input type="text" name="amount" id="widthrawal_amount" class="form-control @error('widthrawal_amount') is-invalid @enderror" required>
+                                    @error('widthrawal_amount') <span class="text-danger">{{ $message }}</span> @enderror
+                                </div>
+
+                                <div class="form-group col-lg-3">
+                                    <label for="date">তারিখ নির্বাচন করুন <span class="text-danger">*</span></label>
+                                    <input type="date" value="{{ old('date', date('Y-m-d')) }}" name="date" id="date" class="form-control @error('date') is-invalid @enderror" required>
+                                    @error('date') <span class="text-danger">{{ $message }}</span> @enderror
+                                </div>
+
+                                <div class="align-items-center col-lg-1 d-flex form-group mt-4">
+                                    <button type="submit" class="btn btn-primary btn-sm">উত্তোলন করুন</button>
+                                </div>
+
+                                <div>
+                                    <p id="total_result"></p>
+                                </div>
+
+                            </div>
+
+
+
+                        </div>
+                    </form>
+                    <!-- /.card-body -->
+                </div>
+
+            </div>
+
+
+
+        </div>
+
+    </div>
+</section>
+
+@section('script')
+<script>
+    $(document).ready(function() {
+        // যখন সদস্য নির্বাচন হবে, তখন loan লোড হবে
+        $('#member_id').on('change', function() {
+            let memberId = $(this).val();
+
+            if (memberId) {
+                $.ajax({
+                    url: '/admin/get-member-dps/' + memberId,
+                    type: 'GET',
+                    success: function(data) {
+                        $('#member_loan').empty().append('<option value="">ঋণ নির্বাচন করুন</option>');
+                        $.each(data, function(key, value) {
+                            $('#member_loan').append('<option value="' + value.id + '">' + value.serial + '</option>');
+                        });
+                    }
+                });
+            }
+        });
+
+       $('#member_loan').on('change', function () {
+    let dpsId = $(this).val();
+
+    if (dpsId) {
+        $.ajax({
+            url: '/admin/dps-summary/' + dpsId,
+            type: 'GET',
+            success: function (response) {
+                $('#total_result').html(
+                    `<b>মূল পরিমাণ:</b> ${response.total_dps_amount} টাকা<br>
+                    <b>লাভের হার:</b> ${response.percentage}%<br>
+                    <b>লাভের পরিমাণ:</b> ${response.profit} টাকা<br>
+                    <b>কিস্তির সংখ্যা:</b> ${response.installment_limit} টি এবং প্রতি কিস্তির পরিমাণ ${response.perkisty} টাকা<br>
+                    <b>অবশিষ্ট টাকা:</b> ${response.balance} টাকা<br>
+                    <b>মোট সঞ্চয়:</b> ${response.total_saving} টাকা<br>
+                    <b>সঞ্চয় উত্তোলন:</b> ${response.total_withdrawn} টাকা<br>
+                    <b>অবশিষ্ট সঞ্চয়:</b> ${response.available_balance} টাকা`
+                );
+                $('#loan').val(response.total_dps_amount);
+                $('#total_savings').val(response.available_balance);
+            }
+        });
+    }
+});
+    });
+
+    // <b>মোট সঞ্চয়:</b> ${response.savings} টাকা<br>
+    // <b>উপলব্ধ সঞ্চয় (উত্তোলন বাদে):</b> ${response.available_savings} টাকা<br>
+</script>
+<script>
+    $(document).ready(function() {
+        $('#widthrawal_amount').on('input change', function() {
+            // মোট সঞ্চয়ের মান নিয়ে আসা (string to float)
+            let totalSavings = parseFloat($('#total_savings').val()) || 0;
+            // উত্তোলনের মান নিয়ে আসা (string to float)
+            let withdrawal = parseFloat($(this).val()) || 0;
+
+            if (withdrawal > totalSavings) {
+                alert('উত্তোলনকৃত পরিমাণ মোট সঞ্চয়ের পরিমাণের বেশি হতে পারবে না।');
+                $(this).val(''); // ফিল্ড খালি করে দাও
+            }
+        });
+    });
+</script>
+@endsection
+
+
+@endsection
